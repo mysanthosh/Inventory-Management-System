@@ -1,0 +1,112 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Inventory Management System - AWS Cloud Computing Infrastructure (S3 Reports Bucket,
+  Least-Privilege IAM Role, and 3-Tier Security Groups for EC2 Backend & Amazon RDS PostgreSQL).
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: inventory-cloud
+    Description: Prefix for AWS resource names
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: Select your Default VPC (or custom VPC)
+
+Resources:
+  # 1. Amazon S3 Bucket for Archived PDF & Excel Reports (Private + Encrypted)
+  ReportsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${ProjectName}-reports-${AWS::AccountId}-${AWS::Region}'
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireOldReportsAfter90Days
+            Status: Enabled
+            ExpirationInDays: 90
+
+  # 2. Security Group for Node.js Backend (EC2 / Elastic Beanstalk)
+  BackendSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow HTTPS/HTTP/API traffic to Inventory Management Backend
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: tcp
+          FromPort: 5000
+          ToPort: 5000
+          CidrIp: 0.0.0.0/0
+
+  # 3. Security Group for Amazon RDS PostgreSQL (Strictly restricted to Backend SG)
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow PostgreSQL access ONLY from the Backend Security Group
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !Ref BackendSecurityGroup
+
+  # 4. Least-Privilege IAM Role for EC2 Backend to access S3 without hardcoded keys
+  BackendIAMRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub '${ProjectName}-backend-s3-role'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: S3ReportsAccessPolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:GetObject
+                  - s3:ListBucket
+                Resource:
+                  - !GetAtt ReportsBucket.Arn
+                  - !Sub '${ReportsBucket.Arn}/*'
+
+  BackendInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+        - !Ref BackendIAMRole
+
+Outputs:
+  ReportsBucketName:
+    Description: Set this as AWS_S3_BUCKET in your backend environment variables
+    Value: !Ref ReportsBucket
+  BackendSecurityGroupId:
+    Description: Attach this Security Group to your EC2 / Elastic Beanstalk instance
+    Value: !Ref BackendSecurityGroup
+  DatabaseSecurityGroupId:
+    Description: Attach this Security Group to your Amazon RDS PostgreSQL instance
+    Value: !Ref DatabaseSecurityGroup
+  BackendInstanceProfileName:
+    Description: Attach this IAM Instance Profile to your EC2 backend
+    Value: !Ref BackendInstanceProfile
