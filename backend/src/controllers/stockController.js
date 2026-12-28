@@ -10,6 +10,9 @@ const {
 } = require('../models');
 const { emitMetric } = require('../utils/cloudMetrics');
 const { publishInventoryAlert } = require('../utils/snsNotifier');
+const { writeAuditEvent } = require('../utils/dynamoAudit');
+const { enqueueInventoryJob } = require('../utils/sqsQueue');
+const { getInstanceMetadata } = require('../utils/ec2Metadata');
 
 const WASTE_REASON_TAGS = ['Waste / Spillage', 'Damaged / Broken', 'Expired'];
 
@@ -110,9 +113,22 @@ const receiveStock = async (req, res) => {
 
     await transaction.commit();
 
-    // Emit CloudWatch Custom Metric (non-blocking)
+    // Emit CloudWatch Custom Metric & DynamoDB Polyglot Audit Log (non-blocking)
     emitMetric('StockInTransactions', 1);
     emitMetric('UnitsReceived', qtyVal);
+    getInstanceMetadata()
+      .then((meta) =>
+        writeAuditEvent({
+          eventType: 'STOCK_IN',
+          actor: req.user.name,
+          sku: product.sku,
+          productName: product.name,
+          quantityDelta: qtyVal,
+          details: notes || 'Stock received',
+          servingNode: meta.instanceId,
+        })
+      )
+      .catch(() => {});
 
     res.json({
       message: 'Stock received successfully',
@@ -172,44 +188,59 @@ const deductStock = async (req, res) => {
 
     await transaction.commit();
 
-    // Emit CloudWatch Custom Metrics & Event-Driven SNS Alerts (non-blocking)
+    // Emit CloudWatch Custom Metrics, DynamoDB Polyglot Audit, SQS Queue, & SNS Alerts
     const reasonTag = parseReasonTag(finalNotes);
     emitMetric('StockOutTransactions', 1);
     emitMetric('UnitsDeducted', qtyVal);
+
+    const meta = await getInstanceMetadata();
+    writeAuditEvent({
+      eventType: WASTE_REASON_TAGS.includes(reasonTag) ? 'WASTE_EVENT' : 'STOCK_OUT',
+      actor: req.user.name,
+      sku: product.sku,
+      productName: product.name,
+      quantityDelta: -qtyVal,
+      details: finalNotes,
+      servingNode: meta.instanceId,
+    }).catch(() => {});
 
     let alertPublished = null;
 
     if (WASTE_REASON_TAGS.includes(reasonTag)) {
       emitMetric('WasteEvents', 1);
       emitMetric('WasteUnitsLost', qtyVal);
+      const wastePayload = {
+        sku: product.sku,
+        productName: product.name,
+        reason: reasonTag,
+        quantityLost: qtyVal,
+        remainingStock: product.quantity,
+        loggedBy: req.user.name,
+        notes: finalNotes,
+      };
+      enqueueInventoryJob('WASTE_AUDIT_JOB', wastePayload).catch(() => {});
       alertPublished = await publishInventoryAlert({
         eventType: 'WASTE_EVENT',
         subject: `[IMS Waste Alert] ${reasonTag}: ${product.name} (-${qtyVal})`,
-        payload: {
-          sku: product.sku,
-          productName: product.name,
-          reason: reasonTag,
-          quantityLost: qtyVal,
-          remainingStock: product.quantity,
-          loggedBy: req.user.name,
-          notes: finalNotes,
-        },
+        payload: wastePayload,
       });
     }
 
     if (product.quantity <= product.lowStockThreshold) {
       emitMetric('LowStockAlerts', 1);
+      const lowPayload = {
+        sku: product.sku,
+        productName: product.name,
+        currentQuantity: product.quantity,
+        lowStockThreshold: product.lowStockThreshold,
+        status: product.quantity === 0 ? 'OUT_OF_STOCK' : 'LOW_STOCK',
+        triggeredBy: req.user.name,
+      };
+      enqueueInventoryJob('REORDER_EVALUATION_JOB', lowPayload).catch(() => {});
       alertPublished = await publishInventoryAlert({
         eventType: 'LOW_STOCK_ALERT',
         subject: `[IMS Low Stock] ${product.name} (${product.sku}) at ${product.quantity} units`,
-        payload: {
-          sku: product.sku,
-          productName: product.name,
-          currentQuantity: product.quantity,
-          lowStockThreshold: product.lowStockThreshold,
-          status: product.quantity === 0 ? 'OUT_OF_STOCK' : 'LOW_STOCK',
-          triggeredBy: req.user.name,
-        },
+        payload: lowPayload,
       });
     }
 

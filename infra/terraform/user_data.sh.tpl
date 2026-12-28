@@ -31,6 +31,9 @@ DATABASE_URL=${database_url}
 AWS_REGION=${aws_region}
 AWS_S3_BUCKET=${s3_bucket}
 AWS_SNS_TOPIC_ARN=${sns_topic_arn}
+AWS_DYNAMODB_TABLE=${dynamodb_table}
+AWS_SQS_QUEUE_URL=${sqs_queue_url}
+AWS_SSM_PREFIX=${ssm_prefix}
 CLOUDWATCH_METRICS_ENABLED=true
 CLOUDWATCH_NAMESPACE=InventoryManagement/CloudApp
 EOF

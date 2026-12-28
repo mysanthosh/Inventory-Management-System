@@ -1,6 +1,21 @@
+output "cloudfront_https_url" {
+  description = "Live HTTPS URL via Amazon CloudFront Global CDN"
+  value       = "https://${aws_cloudfront_distribution.cdn.domain_name}"
+}
+
 output "alb_url" {
-  description = "Live public URL of the load-balanced Inventory Management System"
+  description = "Live public HTTP URL of the Application Load Balancer"
   value       = "http://${aws_lb.app_alb.dns_name}"
+}
+
+output "dynamodb_table_name" {
+  description = "Amazon DynamoDB NoSQL Audit Table"
+  value       = aws_dynamodb_table.audit_events.name
+}
+
+output "sqs_queue_url" {
+  description = "Amazon SQS Queue URL (with Dead-Letter Queue)"
+  value       = aws_sqs_queue.events_queue.url
 }
 
 output "health_check_url" {

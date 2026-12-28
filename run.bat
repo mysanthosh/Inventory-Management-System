@@ -9,14 +9,14 @@ if not exist node_modules (
   echo Installing backend dependencies...
   call npm install
 )
-start "Inventory Backend" /min cmd /c "npm run dev"
+start "Inventory Backend" cmd /k "npm run dev"
 
 cd ..\frontend
 if not exist node_modules (
   echo Installing frontend dependencies...
   call npm install
 )
-start "Inventory Frontend" /min cmd /c "npm run dev"
+start "Inventory Frontend" cmd /k "npm run dev"
 
 echo.
 echo Servers are starting up. Browser will open http://localhost:5173 shortly.

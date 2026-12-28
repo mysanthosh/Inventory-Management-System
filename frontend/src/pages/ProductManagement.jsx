@@ -42,6 +42,8 @@ export default function ProductManagement() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [categoryId, setCategoryId] = useState('');
+  const [unitPrice, setUnitPrice] = useState(25);
+  const [leadTimeDays, setLeadTimeDays] = useState(5);
   const [quantity, setQuantity] = useState(0);
   const [lowStockThreshold, setLowStockThreshold] = useState(10);
   const [supplierIds, setSupplierIds] = useState([]);
@@ -75,6 +77,8 @@ export default function ProductManagement() {
       setName(product.name);
       setDescription(product.description || '');
       setCategoryId(product.categoryId);
+      setUnitPrice(product.unitPrice ?? 25);
+      setLeadTimeDays(product.leadTimeDays ?? 5);
       setQuantity(product.quantity);
       setLowStockThreshold(product.lowStockThreshold);
       setSupplierIds((product.Suppliers || []).map((s) => s.id));
@@ -84,6 +88,8 @@ export default function ProductManagement() {
       setName('');
       setDescription('');
       setCategoryId(categories[0]?.id || '');
+      setUnitPrice(25);
+      setLeadTimeDays(5);
       setQuantity(0);
       setLowStockThreshold(10);
       setSupplierIds([]);
@@ -93,7 +99,7 @@ export default function ProductManagement() {
 
   const handleSave = async () => {
     try {
-      const payload = { sku, name, description, categoryId, quantity, lowStockThreshold, supplierIds };
+      const payload = { sku, name, description, categoryId, unitPrice, leadTimeDays, quantity, lowStockThreshold, supplierIds };
       if (editing) {
         await api.put(`/api/products/${editing.id}`, payload);
         setSuccess('Product updated successfully.');
@@ -125,8 +131,8 @@ export default function ProductManagement() {
     <Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Box>
-          <Typography variant="h4" fontWeight="bold" color="#1e293b">Products Catalog</Typography>
-          <Typography variant="body1" color="text.secondary">Manage SKUs, threshold limits, and supplier mappings.</Typography>
+          <Typography variant="h4" fontWeight="bold">Products Catalog</Typography>
+          <Typography variant="body1" color="text.secondary">Manage SKUs, unit pricing, lead times, thresholds, and supplier mappings.</Typography>
         </Box>
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => handleOpen()} sx={{ fontWeight: 'bold' }}>
           Add Product
@@ -136,39 +142,48 @@ export default function ProductManagement() {
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
       {success && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess('')}>{success}</Alert>}
 
-      <Paper sx={{ borderRadius: 3, overflow: 'hidden' }}>
+      <Paper sx={{ borderRadius: 3, border: 1, borderColor: 'divider', overflow: 'hidden' }}>
         <TableContainer>
-          <Table>
-            <TableHead sx={{ bgcolor: '#f8fafc' }}>
+          <Table size="small">
+            <TableHead>
               <TableRow>
                 <TableCell sx={{ fontWeight: 'bold' }}>SKU</TableCell>
                 <TableCell sx={{ fontWeight: 'bold' }}>Product Name</TableCell>
                 <TableCell sx={{ fontWeight: 'bold' }}>Category</TableCell>
-                <TableCell sx={{ fontWeight: 'bold' }} align="right">Qty in Stock</TableCell>
-                <TableCell sx={{ fontWeight: 'bold' }} align="right">Low Threshold</TableCell>
+                <TableCell sx={{ fontWeight: 'bold' }} align="right">Unit Price</TableCell>
+                <TableCell sx={{ fontWeight: 'bold' }} align="right">Qty</TableCell>
+                <TableCell sx={{ fontWeight: 'bold' }} align="right">Stock Value</TableCell>
+                <TableCell sx={{ fontWeight: 'bold' }} align="right">Lead Time</TableCell>
                 <TableCell sx={{ fontWeight: 'bold' }}>Suppliers</TableCell>
                 <TableCell sx={{ fontWeight: 'bold' }} align="right">Actions</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {products.map((p) => (
-                <TableRow key={p.id} hover>
-                  <TableCell sx={{ fontFamily: 'monospace', fontWeight: 'bold', color: '#0284c7' }}>{p.sku}</TableCell>
-                  <TableCell>{p.name}</TableCell>
-                  <TableCell>{p.Category?.name || '—'}</TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 'bold' }}>{p.quantity}</TableCell>
-                  <TableCell align="right">{p.lowStockThreshold}</TableCell>
-                  <TableCell>
-                    {(p.Suppliers || []).map((s) => (
-                      <Chip key={s.id} label={s.name} size="small" sx={{ mr: 0.5, mb: 0.5 }} />
-                    ))}
-                  </TableCell>
-                  <TableCell align="right">
-                    <IconButton size="small" color="primary" onClick={() => handleOpen(p)}><EditIcon fontSize="small" /></IconButton>
-                    <IconButton size="small" color="error" onClick={() => handleDelete(p.id)}><DeleteIcon fontSize="small" /></IconButton>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {products.map((p) => {
+                const price = Number(p.unitPrice || 0);
+                return (
+                  <TableRow key={p.id} hover>
+                    <TableCell sx={{ fontFamily: 'monospace', fontWeight: 'bold', color: 'primary.main' }}>{p.sku}</TableCell>
+                    <TableCell>{p.name}</TableCell>
+                    <TableCell>{p.Category?.name || '—'}</TableCell>
+                    <TableCell align="right">${price.toFixed(2)}</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 'bold' }}>{p.quantity}</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 'bold', color: 'success.main' }}>
+                      ${(price * p.quantity).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </TableCell>
+                    <TableCell align="right">{p.leadTimeDays || 5}d</TableCell>
+                    <TableCell>
+                      {(p.Suppliers || []).map((s) => (
+                        <Chip key={s.id} label={s.name} size="small" sx={{ mr: 0.5, mb: 0.5 }} />
+                      ))}
+                    </TableCell>
+                    <TableCell align="right">
+                      <IconButton size="small" color="primary" onClick={() => handleOpen(p)}><EditIcon fontSize="small" /></IconButton>
+                      <IconButton size="small" color="error" onClick={() => handleDelete(p.id)}><DeleteIcon fontSize="small" /></IconButton>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </TableContainer>
@@ -186,6 +201,10 @@ export default function ProductManagement() {
               {categories.map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
             </Select>
           </FormControl>
+          <Box sx={{ display: 'flex', gap: 2 }}>
+            <TextField type="number" label="Unit Price ($)" fullWidth value={unitPrice} onChange={(e) => setUnitPrice(Math.max(0, parseFloat(e.target.value) || 0))} />
+            <TextField type="number" label="Supplier Lead Time (Days)" fullWidth value={leadTimeDays} onChange={(e) => setLeadTimeDays(Math.max(1, parseInt(e.target.value, 10) || 1))} />
+          </Box>
           <Box sx={{ display: 'flex', gap: 2 }}>
             {!editing && (
               <TextField type="number" label="Initial Stock" fullWidth value={quantity} onChange={(e) => setQuantity(Math.max(0, parseInt(e.target.value, 10) || 0))} />

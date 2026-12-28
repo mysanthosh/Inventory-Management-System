@@ -17,6 +17,8 @@ import SupplierManagement from './pages/SupplierManagement';
 import UserManagement from './pages/UserManagement';
 import Reports from './pages/Reports';
 import CloudMonitor from './pages/CloudMonitor';
+import Forecasting from './pages/Forecasting';
+import AuditLog from './pages/AuditLog';
 import Settings from './pages/Settings';
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -53,6 +55,8 @@ function AppContent() {
       <Route path="/users" element={<ProtectedRoute allowedRoles={['Admin']}><UserManagement /></ProtectedRoute>} />
       <Route path="/reports" element={<ProtectedRoute allowedRoles={['Admin', 'Editor', 'Viewer']}><Reports /></ProtectedRoute>} />
       <Route path="/cloud-monitor" element={<ProtectedRoute allowedRoles={['Admin', 'Editor', 'Viewer']}><CloudMonitor /></ProtectedRoute>} />
+      <Route path="/forecasting" element={<ProtectedRoute allowedRoles={['Admin', 'Editor', 'Viewer']}><Forecasting /></ProtectedRoute>} />
+      <Route path="/audit-log" element={<ProtectedRoute allowedRoles={['Admin', 'Editor', 'Viewer']}><AuditLog /></ProtectedRoute>} />
       <Route path="/settings" element={<ProtectedRoute allowedRoles={['Admin', 'Editor', 'Viewer']}><Settings /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

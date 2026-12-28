@@ -23,7 +23,7 @@ const getProducts = async (req, res) => {
 const createProduct = async (req, res) => {
   const transaction = await sequelize.transaction();
   try {
-    const { sku, name, description, categoryId, quantity = 0, lowStockThreshold = 10, supplierIds = [] } = req.body;
+    const { sku, name, description, categoryId, unitPrice = 25, leadTimeDays = 5, quantity = 0, lowStockThreshold = 10, supplierIds = [] } = req.body;
 
     if (!sku || !name || !categoryId) {
       await transaction.rollback();
@@ -42,6 +42,8 @@ const createProduct = async (req, res) => {
         name: name.trim(),
         description: description || '',
         categoryId,
+        unitPrice: Math.max(0, parseFloat(unitPrice) || 25),
+        leadTimeDays: Math.max(1, parseInt(leadTimeDays, 10) || 5),
         quantity: Math.max(0, parseInt(quantity, 10) || 0),
         lowStockThreshold: Math.max(0, parseInt(lowStockThreshold, 10) || 10),
       },
@@ -74,7 +76,7 @@ const updateProduct = async (req, res) => {
   const transaction = await sequelize.transaction();
   try {
     const { id } = req.params;
-    const { sku, name, description, categoryId, lowStockThreshold, supplierIds } = req.body;
+    const { sku, name, description, categoryId, unitPrice, leadTimeDays, lowStockThreshold, supplierIds } = req.body;
 
     const product = await Product.findByPk(id);
     if (!product) {
@@ -94,6 +96,8 @@ const updateProduct = async (req, res) => {
     if (name !== undefined) product.name = name.trim();
     if (description !== undefined) product.description = description;
     if (categoryId !== undefined) product.categoryId = categoryId;
+    if (unitPrice !== undefined) product.unitPrice = Math.max(0, parseFloat(unitPrice) || 0);
+    if (leadTimeDays !== undefined) product.leadTimeDays = Math.max(1, parseInt(leadTimeDays, 10) || 5);
     if (lowStockThreshold !== undefined) product.lowStockThreshold = Math.max(0, parseInt(lowStockThreshold, 10) || 0);
 
     await product.save({ transaction });

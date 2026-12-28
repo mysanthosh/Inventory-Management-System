@@ -86,7 +86,7 @@ export default function Reports() {
   return (
     <Box>
       <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" fontWeight="bold" color="#1e293b" gutterBottom>
+        <Typography variant="h4" fontWeight="bold" gutterBottom>
           Reports & Cloud Archival
         </Typography>
         <Typography variant="body1" color="text.secondary">
@@ -101,7 +101,7 @@ export default function Reports() {
         {REPORT_TYPES.map((rep) => (
           <Paper key={rep.id} sx={{ p: 3, borderRadius: 3, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 2 }}>
             <Box>
-              <Typography variant="h6" fontWeight="bold" color="#1e293b">{rep.title}</Typography>
+              <Typography variant="h6" fontWeight="bold">{rep.title}</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{rep.description}</Typography>
             </Box>
             <Box sx={{ display: 'flex', gap: 1.5, pt: 1 }}>
@@ -135,7 +135,7 @@ export default function Reports() {
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, flexWrap: 'wrap', gap: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <S3Icon color="primary" />
-            <Typography variant="h6" fontWeight="bold" color="#1e293b">Amazon S3 Report Archives</Typography>
+            <Typography variant="h6" fontWeight="bold">Amazon S3 Report Archives</Typography>
           </Box>
           <Chip
             label={s3State.enabled ? `S3 Connected: ${s3State.bucket} (${s3State.region})` : 'S3 Not Configured (Local Mode)'}
@@ -156,7 +156,7 @@ export default function Reports() {
         ) : (
           <TableContainer>
             <Table size="small">
-              <TableHead sx={{ bgcolor: '#f8fafc' }}>
+              <TableHead>
                 <TableRow>
                   <TableCell sx={{ fontWeight: 'bold' }}>File</TableCell>
                   <TableCell sx={{ fontWeight: 'bold' }}>Last Modified</TableCell>

@@ -11,6 +11,9 @@ const seedDatabase = require('./utils/seeder');
 const { isS3Enabled, s3Bucket, awsRegion } = require('./utils/s3Storage');
 const { isSnsEnabled, snsTopicArn, publishInventoryAlert, getRecentAlertEvents } = require('./utils/snsNotifier');
 const { isCloudWatchEnabled, recordLatency, emitMetric, getTelemetrySummary } = require('./utils/cloudMetrics');
+const { isDynamoEnabled, dynamoTableName, listDynamoAuditEvents } = require('./utils/dynamoAudit');
+const { isSqsEnabled, getSqsStatus } = require('./utils/sqsQueue');
+const { loadSsmParameters, getSsmStatus } = require('./utils/ssmConfig');
 const { getInstanceMetadata } = require('./utils/ec2Metadata');
 const { authenticate, authorize } = require('./middleware/auth');
 
@@ -22,6 +25,7 @@ const supplierRoutes = require('./routes/supplierRoutes');
 const productRoutes = require('./routes/productRoutes');
 const stockRoutes = require('./routes/stockRoutes');
 const reportRoutes = require('./routes/reportRoutes');
+const analyticsRoutes = require('./routes/analyticsRoutes');
 
 const app = express();
 app.set('trust proxy', 1); // Required behind AWS Application Load Balancer (ALB)
@@ -95,6 +99,7 @@ app.use('/api/suppliers', supplierRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/stock', stockRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/analytics', analyticsRoutes);
 
 // Cloud Telemetry Endpoint (authenticated — powers the Master's Cloud Monitor UI)
 app.get('/api/cloud/telemetry', authenticate, authorize(['Admin', 'Editor', 'Viewer']), async (req, res) => {
@@ -106,8 +111,13 @@ app.get('/api/cloud/telemetry', authenticate, authorize(['Admin', 'Editor', 'Vie
     dbHealthy = false;
   }
   const dbLatencyMs = Date.now() - dbStart;
-  const meta = await getInstanceMetadata();
+  const [meta, sqsStatus, dynamoAudit] = await Promise.all([
+    getInstanceMetadata(),
+    getSqsStatus(),
+    listDynamoAuditEvents(12),
+  ]);
   const mem = process.memoryUsage();
+  const viaCloudFront = Boolean(req.headers['cloudfront-viewer-country'] || req.headers['x-amz-cf-id']);
 
   res.json({
     node: {
@@ -125,12 +135,17 @@ app.get('/api/cloud/telemetry', authenticate, authorize(['Admin', 'Editor', 'Vie
     },
     awsServices: {
       region: awsRegion,
+      cloudFront: { detected: viaCloudFront, edgeRequestId: req.headers['x-amz-cf-id'] || null },
       s3: { enabled: isS3Enabled(), bucket: isS3Enabled() ? s3Bucket : null },
       sns: { enabled: isSnsEnabled(), topicArn: isSnsEnabled() ? snsTopicArn : null },
+      sqs: sqsStatus,
+      dynamoDb: { enabled: isDynamoEnabled(), tableName: isDynamoEnabled() ? dynamoTableName : null },
+      ssm: getSsmStatus(),
       cloudWatch: { enabled: isCloudWatchEnabled() },
     },
     metrics: getTelemetrySummary(),
     recentAlerts: getRecentAlertEvents(),
+    dynamoAuditEvents: dynamoAudit.items || [],
     timestamp: new Date().toISOString(),
   });
 });
@@ -175,6 +190,8 @@ app.get('/health', async (req, res) => {
         s3ArchiveEnabled: isS3Enabled(),
         s3Bucket: isS3Enabled() ? s3Bucket : null,
         snsAlertsEnabled: isSnsEnabled(),
+        sqsQueueEnabled: isSqsEnabled(),
+        dynamoDbAuditEnabled: isDynamoEnabled(),
         cloudWatchMetricsEnabled: isCloudWatchEnabled(),
       },
       uptimeSeconds: Math.floor(process.uptime()),
@@ -200,6 +217,7 @@ app.use((err, req, res, next) => {
 
 async function startServer() {
   try {
+    await loadSsmParameters();
     console.log(`Connecting to database (${dbDialect})...`);
     await seedDatabase();
     const meta = await getInstanceMetadata();
@@ -207,7 +225,7 @@ async function startServer() {
       console.log('===================================================');
       console.log(`Inventory Management API running on port ${PORT}`);
       console.log(`Node: ${meta.instanceId} (${meta.availabilityZone})`);
-      console.log(`DB: ${dbDialect.toUpperCase()} | S3: ${isS3Enabled() ? s3Bucket : 'Off'} | SNS: ${isSnsEnabled() ? 'On' : 'Off'} | CW Metrics: ${isCloudWatchEnabled() ? 'On' : 'Off'}`);
+      console.log(`DB: ${dbDialect.toUpperCase()} | DynamoDB: ${isDynamoEnabled() ? dynamoTableName : 'Off'} | S3: ${isS3Enabled() ? s3Bucket : 'Off'} | SNS: ${isSnsEnabled() ? 'On' : 'Off'} | SQS: ${isSqsEnabled() ? 'On' : 'Off'}`);
       console.log('===================================================');
     });
   } catch (error) {

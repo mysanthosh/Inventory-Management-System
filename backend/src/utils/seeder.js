@@ -21,7 +21,7 @@ async function seedDatabase() {
     roleMap[name] = role;
   }
 
-  // 2. Seed Default Users (Admin, Editor/Staff, Viewer/Manager)
+  // 2. Seed Default Users
   const adminEmail = 'admin@warehouse.com';
   let adminUser = await User.findOne({ where: { email: adminEmail } });
   if (!adminUser) {
@@ -62,17 +62,17 @@ async function seedDatabase() {
     });
   }
 
-  // 3. Seed Sample Retail Dataset (Categories, Suppliers, Products, 7-day Transactions) if catalog is empty
+  // 3. Seed Sample Retail Dataset if empty
   const productCount = await Product.count();
   if (productCount === 0) {
-    console.log('Seeding initial retail inventory catalog and 7-day transaction history...');
+    console.log('Seeding initial retail inventory catalog, valuations, and 14-day transaction history...');
 
     const sampleCategories = [
       { name: 'Electronics', description: 'Consumer electronics, accessories, and smart devices' },
       { name: 'Groceries', description: 'Packaged food items, pantry staples, and beverages' },
       { name: 'Clothing', description: 'Apparel, footwear, and seasonal garments' },
-      { name: 'Furniture', description: 'Home and office furniture items' },
-      { name: 'Toys', description: 'Children games, kits, and recreational toys' },
+      { name: 'Furniture', description: 'Home and office ergonomic furniture items' },
+      { name: 'Toys', description: 'STEM kits, board games, and recreational toys' },
     ];
 
     const catRecords = {};
@@ -96,20 +96,20 @@ async function seedDatabase() {
     }
 
     const sampleProducts = [
-      { sku: 'SKU-EL-1001', name: 'Wireless Noise-Cancelling Headphones', category: 'Electronics', quantity: 42, lowStockThreshold: 15, supplierIdx: 0 },
-      { sku: 'SKU-EL-1002', name: 'USB-C 65W Fast Charger', category: 'Electronics', quantity: 8, lowStockThreshold: 15, supplierIdx: 0 },
-      { sku: 'SKU-EL-1003', name: '27-inch 4K Monitor', category: 'Electronics', quantity: 19, lowStockThreshold: 10, supplierIdx: 0 },
-      { sku: 'SKU-EL-1004', name: 'Bluetooth Mechanical Keyboard', category: 'Electronics', quantity: 0, lowStockThreshold: 8, supplierIdx: 0 },
-      { sku: 'SKU-GR-2001', name: 'Organic Arabica Coffee Beans (1kg)', category: 'Groceries', quantity: 65, lowStockThreshold: 20, supplierIdx: 1 },
-      { sku: 'SKU-GR-2002', name: 'Extra Virgin Olive Oil (750ml)', category: 'Groceries', quantity: 12, lowStockThreshold: 15, supplierIdx: 1 },
-      { sku: 'SKU-GR-2003', name: 'Almond Milk Barista Pack (12x)', category: 'Groceries', quantity: 90, lowStockThreshold: 25, supplierIdx: 1 },
-      { sku: 'SKU-CL-3001', name: 'Cotton Crewneck T-Shirt (M)', category: 'Clothing', quantity: 110, lowStockThreshold: 30, supplierIdx: 2 },
-      { sku: 'SKU-CL-3002', name: 'Waterproof Trail Jacket (L)', category: 'Clothing', quantity: 6, lowStockThreshold: 10, supplierIdx: 2 },
-      { sku: 'SKU-CL-3003', name: 'Running Sneakers (Size 10)', category: 'Clothing', quantity: 28, lowStockThreshold: 12, supplierIdx: 2 },
-      { sku: 'SKU-FN-4001', name: 'Ergonomic Mesh Office Chair', category: 'Furniture', quantity: 14, lowStockThreshold: 8, supplierIdx: 3 },
-      { sku: 'SKU-FN-4002', name: 'Standing Desk Converter', category: 'Furniture', quantity: 5, lowStockThreshold: 6, supplierIdx: 3 },
-      { sku: 'SKU-TY-5001', name: 'STEM Robotics Starter Kit', category: 'Toys', quantity: 33, lowStockThreshold: 10, supplierIdx: 4 },
-      { sku: 'SKU-TY-5002', name: 'Wooden Strategy Board Game', category: 'Toys', quantity: 9, lowStockThreshold: 12, supplierIdx: 4 },
+      { sku: 'SKU-EL-1001', name: 'Wireless Noise-Cancelling Headphones', category: 'Electronics', unitPrice: 189.99, leadTimeDays: 5, quantity: 42, lowStockThreshold: 15, supplierIdx: 0 },
+      { sku: 'SKU-EL-1002', name: 'USB-C 65W Fast Charger', category: 'Electronics', unitPrice: 34.50, leadTimeDays: 3, quantity: 8, lowStockThreshold: 15, supplierIdx: 0 },
+      { sku: 'SKU-EL-1003', name: '27-inch 4K UHD Monitor', category: 'Electronics', unitPrice: 349.00, leadTimeDays: 7, quantity: 19, lowStockThreshold: 10, supplierIdx: 0 },
+      { sku: 'SKU-EL-1004', name: 'Bluetooth Mechanical Keyboard', category: 'Electronics', unitPrice: 119.00, leadTimeDays: 4, quantity: 0, lowStockThreshold: 8, supplierIdx: 0 },
+      { sku: 'SKU-GR-2001', name: 'Organic Arabica Coffee Beans (1kg)', category: 'Groceries', unitPrice: 24.99, leadTimeDays: 3, quantity: 65, lowStockThreshold: 20, supplierIdx: 1 },
+      { sku: 'SKU-GR-2002', name: 'Extra Virgin Olive Oil (750ml)', category: 'Groceries', unitPrice: 18.75, leadTimeDays: 4, quantity: 12, lowStockThreshold: 15, supplierIdx: 1 },
+      { sku: 'SKU-GR-2003', name: 'Almond Milk Barista Pack (12x)', category: 'Groceries', unitPrice: 32.00, leadTimeDays: 2, quantity: 90, lowStockThreshold: 25, supplierIdx: 1 },
+      { sku: 'SKU-CL-3001', name: 'Cotton Crewneck T-Shirt (M)', category: 'Clothing', unitPrice: 22.00, leadTimeDays: 5, quantity: 110, lowStockThreshold: 30, supplierIdx: 2 },
+      { sku: 'SKU-CL-3002', name: 'Waterproof Trail Jacket (L)', category: 'Clothing', unitPrice: 128.50, leadTimeDays: 6, quantity: 6, lowStockThreshold: 10, supplierIdx: 2 },
+      { sku: 'SKU-CL-3003', name: 'Running Sneakers (Size 10)', category: 'Clothing', unitPrice: 89.99, leadTimeDays: 5, quantity: 28, lowStockThreshold: 12, supplierIdx: 2 },
+      { sku: 'SKU-FN-4001', name: 'Ergonomic Mesh Office Chair', category: 'Furniture', unitPrice: 279.00, leadTimeDays: 8, quantity: 14, lowStockThreshold: 8, supplierIdx: 3 },
+      { sku: 'SKU-FN-4002', name: 'Standing Desk Converter', category: 'Furniture', unitPrice: 195.00, leadTimeDays: 7, quantity: 5, lowStockThreshold: 6, supplierIdx: 3 },
+      { sku: 'SKU-TY-5001', name: 'STEM Robotics Starter Kit', category: 'Toys', unitPrice: 64.99, leadTimeDays: 4, quantity: 33, lowStockThreshold: 10, supplierIdx: 4 },
+      { sku: 'SKU-TY-5002', name: 'Wooden Strategy Board Game', category: 'Toys', unitPrice: 39.50, leadTimeDays: 4, quantity: 9, lowStockThreshold: 12, supplierIdx: 4 },
     ];
 
     const createdProducts = [];
@@ -118,6 +118,8 @@ async function seedDatabase() {
         sku: p.sku,
         name: p.name,
         description: `${p.name} stocked under ${p.category}`,
+        unitPrice: p.unitPrice,
+        leadTimeDays: p.leadTimeDays,
         categoryId: catRecords[p.category].id,
         quantity: p.quantity,
         lowStockThreshold: p.lowStockThreshold,
@@ -129,28 +131,29 @@ async function seedDatabase() {
       createdProducts.push({ prod, supplierId: supRecords[p.supplierIdx].id });
     }
 
-    // Seed 7 days of stock movements (including realistic sales and waste events)
+    // Seed 14 days of realistic transactions for accurate Demand Forecasting & Waste Valuation
     const now = Date.now();
     const dayMs = 24 * 60 * 60 * 1000;
     const sampleNotesOut = [
       '[Sale / Dispatch] - Fulfilled Retail Order #PO-4012',
       '[Sale / Dispatch] - Store replenishment transfer',
+      '[Sale / Dispatch] - Online fulfillment batch',
       '[Waste / Spillage] - Damaged outer packaging during handling',
       '[Expired] - Removed expired perishable lot from shelf',
       '[Damaged / Broken] - Cracked during transit audit',
     ];
 
-    for (let dayOffset = 6; dayOffset >= 0; dayOffset--) {
+    for (let dayOffset = 13; dayOffset >= 0; dayOffset--) {
       const baseTime = now - dayOffset * dayMs;
-      for (let k = 0; k < 3; k++) {
-        const pick = createdProducts[(dayOffset * 3 + k) % createdProducts.length];
-        const isIn = k % 2 === 0;
+      for (let k = 0; k < 4; k++) {
+        const pick = createdProducts[(dayOffset * 4 + k) % createdProducts.length];
+        const isIn = k === 0;
         await StockTransaction.create({
           productId: pick.prod.id,
           userId: k === 0 ? adminUser.id : staffUser.id,
           supplierId: isIn ? pick.supplierId : null,
           type: isIn ? 'IN' : 'OUT',
-          quantity: isIn ? 15 + ((dayOffset + k) % 20) : 4 + ((dayOffset + k) % 10),
+          quantity: isIn ? 18 + ((dayOffset + k) % 20) : 2 + ((dayOffset + k) % 7),
           notes: isIn
             ? `Scheduled warehouse delivery batch #B-${100 + dayOffset * 10 + k}`
             : sampleNotesOut[(dayOffset + k) % sampleNotesOut.length],
@@ -159,7 +162,7 @@ async function seedDatabase() {
         });
       }
     }
-    console.log('Sample retail inventory and 7-day transactions seeded successfully.');
+    console.log('Sample retail inventory and 14-day forecasting history seeded successfully.');
   }
 }
 

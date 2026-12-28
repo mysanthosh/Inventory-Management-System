@@ -152,6 +152,46 @@ resource "aws_sns_topic_subscription" "email_alert" {
 }
 
 # ==========================================================
+# 3B. AMAZON DYNAMODB (Polyglot NoSQL Immutable Audit Ledger)
+# ==========================================================
+resource "aws_dynamodb_table" "audit_events" {
+  name         = "${var.project_name}-audit-events"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "eventId"
+
+  attribute {
+    name = "eventId"
+    type = "S"
+  }
+}
+
+# ==========================================================
+# 3C. AMAZON SQS + DEAD-LETTER QUEUE (Fault-Tolerant Buffering)
+# ==========================================================
+resource "aws_sqs_queue" "events_dlq" {
+  name                      = "${var.project_name}-events-dlq"
+  message_retention_seconds = 1209600 # 14 days
+}
+
+resource "aws_sqs_queue" "events_queue" {
+  name                       = "${var.project_name}-events-queue"
+  visibility_timeout_seconds = 60
+  redrive_policy = jsonencode({
+    deadLetterTargetArn = aws_sqs_queue.events_dlq.arn
+    maxReceiveCount     = 3
+  })
+}
+
+# ==========================================================
+# 3D. AWS SSM PARAMETER STORE (Encrypted Cloud Configuration)
+# ==========================================================
+resource "aws_ssm_parameter" "jwt_secret" {
+  name  = "/${var.project_name}/prod/JWT_SECRET"
+  type  = "SecureString"
+  value = var.jwt_secret
+}
+
+# ==========================================================
 # 4. AMAZON RDS POSTGRESQL (Private Managed Database)
 # ==========================================================
 resource "aws_db_instance" "postgres" {
@@ -245,6 +285,9 @@ resource "aws_launch_template" "app_lt" {
     aws_region      = var.aws_region
     s3_bucket       = aws_s3_bucket.reports.bucket
     sns_topic_arn   = aws_sns_topic.inventory_alerts.arn
+    dynamodb_table  = aws_dynamodb_table.audit_events.name
+    sqs_queue_url   = aws_sqs_queue.events_queue.url
+    ssm_prefix      = "/${var.project_name}/prod/"
   }))
 }
 
@@ -301,4 +344,54 @@ resource "aws_cloudwatch_metric_alarm" "high_cpu" {
     AutoScalingGroupName = aws_autoscaling_group.app_asg.name
   }
   alarm_actions = [aws_sns_topic.inventory_alerts.arn]
+}
+
+# ==========================================================
+# 8. AMAZON CLOUDFRONT (Global Edge CDN + Free HTTPS TLS)
+# ==========================================================
+resource "aws_cloudfront_distribution" "cdn" {
+  enabled         = true
+  is_ipv6_enabled = true
+  comment         = "${var.project_name} Global CDN + HTTPS"
+
+  origin {
+    domain_name = aws_lb.app_alb.dns_name
+    origin_id   = "ims-alb-origin"
+
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "http-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+    }
+  }
+
+  default_cache_behavior {
+    target_origin_id       = "ims-alb-origin"
+    viewer_protocol_policy = "redirect-to-https"
+    allowed_methods        = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
+    cached_methods         = ["GET", "HEAD"]
+
+    forwarded_values {
+      query_string = true
+      headers      = ["Authorization", "Origin", "Host"]
+      cookies {
+        forward = "all"
+      }
+    }
+
+    min_ttl     = 0
+    default_ttl = 0
+    max_ttl     = 0
+  }
+
+  restrictions {
+    geo_restriction {
+      restriction_type = "none"
+    }
+  }
+
+  viewer_certificate {
+    cloudfront_default_certificate = true
+  }
 }

@@ -50,6 +50,8 @@ const Product = sequelize.define('Product', {
   sku: { type: DataTypes.STRING(80), allowNull: false, unique: true },
   name: { type: DataTypes.STRING(180), allowNull: false },
   description: { type: DataTypes.TEXT, defaultValue: '' },
+  unitPrice: { type: DataTypes.FLOAT, allowNull: false, defaultValue: 25.0 },
+  leadTimeDays: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 5 },
   quantity: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
   lowStockThreshold: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 10 },
   categoryId: { type: DataTypes.INTEGER, allowNull: false },
@@ -65,7 +67,7 @@ const StockTransaction = sequelize.define('StockTransaction', {
   productId: { type: DataTypes.INTEGER, allowNull: false },
   userId: { type: DataTypes.INTEGER, allowNull: false },
   supplierId: { type: DataTypes.INTEGER, allowNull: true },
-  type: { type: DataTypes.ENUM('IN', 'OUT'), allowNull: false },
+  type: { type: DataTypes.STRING(10), allowNull: false, validate: { isIn: [['IN', 'OUT']] } },
   quantity: { type: DataTypes.INTEGER, allowNull: false },
   notes: { type: DataTypes.TEXT, defaultValue: '' },
 });
